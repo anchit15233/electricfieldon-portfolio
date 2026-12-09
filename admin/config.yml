@@ -1,0 +1,89 @@
+# The /admin page. Log in with GitHub, add or edit a post, then press Publish.
+# Publishing saves to GitHub and Netlify rebuilds the site in about a minute.
+backend:
+  name: github
+  repo: anchit15233/electricfieldon-portfolio
+  branch: main
+  commit_messages:
+    update: "Update posts from /admin"
+    uploadMedia: "Add image {{path}} from /admin"
+
+# Uncomment to try /admin on your own computer with `npx decap-server`.
+# local_backend: true
+
+media_folder: assets/media
+public_folder: assets/media
+
+collections:
+  - name: book
+    label: Book
+    editor: { preview: false }
+    files:
+      - name: posts
+        label: All posts
+        file: content/posts.json
+        format: json
+        fields:
+          - name: posts
+            label: Posts
+            label_singular: post
+            widget: list
+            add_to_top: true
+            collapsed: true
+            summary: "{{fields.date | date('D MMM YYYY')}} — {{fields.title}}{{fields.summary}}"
+            fields:
+              - { name: id, widget: hidden, required: false }
+              - { name: summary, widget: hidden, required: false }
+              - { name: tag_source, widget: hidden, required: false }
+              - name: date
+                label: Date posted
+                widget: datetime
+                format: "YYYY-MM-DDTHH:mm:ssZ"
+                hint: "The date it went up on Instagram. Newest posts appear first in the book."
+              - name: media
+                label: Images
+                label_singular: image
+                widget: list
+                min: 1
+                hint: "Add the images in the same order as the Instagram post. Use JPG or PNG (not HEIC)."
+                fields:
+                  - { name: src, label: Image, widget: image, choose_url: false }
+                  - { name: original_filename, widget: hidden, required: false }
+              - name: title
+                label: Title
+                widget: string
+                required: false
+                hint: "Optional. If empty, the first line of the caption is used."
+              - name: caption
+                label: Caption
+                widget: text
+                required: false
+                hint: "Paste the Instagram caption. Hashtags are hidden on the site automatically."
+              - name: collections
+                label: Chapters
+                widget: select
+                multiple: true
+                required: false
+                options: ["Fragments of Love", "Quiet Thoughts", "Hindi & Shayari", "After Hours"]
+                hint: "Pick one or more. A post with no chapter still appears in the Index."
+              - name: language
+                label: Language
+                widget: select
+                default: English
+                options: ["English", "Hindi", "Urdu", "Needs review"]
+              - name: writing_type
+                label: Form
+                widget: select
+                default: Poem
+                options: ["Poem", "Micro-poem", "Shayari", "Quote / reflection", "Writing"]
+              - name: themes
+                label: Themes
+                widget: select
+                multiple: true
+                required: false
+                options: ["Love & longing", "Life & reflection", "Dark & introspective", "Healing & hope", "Hindi & Urdu"]
+              - name: source_url
+                label: Instagram post link
+                widget: string
+                required: false
+                hint: "Optional. The link to this post on Instagram."
