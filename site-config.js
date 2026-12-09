@@ -12,7 +12,7 @@ window.PORTFOLIO_CONFIG = {
   siteSubtitle: 'A WRITING ARCHIVE',
   // Visitor counts: your GoatCounter code (the part before .goatcounter.com).
   // Leave it empty ('') to switch counting off.
-  goatcounterCode: '',
+  goatcounterCode: 'electricfieldon',
   // The line printed on the book cover.
   coverLine: 'Poems, shayari and small fragments of feeling, kept beyond the feed',
   instagram: {
