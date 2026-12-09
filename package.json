@@ -1,0 +1,14 @@
+{
+  "name": "electricfieldon-book",
+  "private": true,
+  "description": "Builds the electricfieldon book site into _site/.",
+  "scripts": {
+    "build": "node tools/build.js"
+  },
+  "dependencies": {
+    "sharp": "^0.33.5"
+  },
+  "engines": {
+    "node": ">=18.17"
+  }
+}

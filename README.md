@@ -1,6 +1,22 @@
 # electricfieldon — Writing Portfolio
 
-A static, mobile-friendly writing portfolio made from an Instagram export. The site uses plain HTML, CSS and JavaScript; no package installation or build command is required.
+A mobile-friendly writing portfolio made from an Instagram export, presented as a book. The pages are plain HTML, CSS and JavaScript. Netlify runs a small build (`npm run build`) on every change, which turns `content/posts.json` into the site's `data.js`, makes grid thumbnails, and publishes only the site's own files from `_site/`.
+
+## Adding a post (no code)
+
+Go to `/admin` on the live site (for example `https://<your-site>.netlify.app/admin/`), log in with GitHub, open **Book → All posts**, press **Add post**, fill in the date, images, caption and chapters, then **Publish**. The post is saved to `content/posts.json`, its images to `assets/media/`, and Netlify rebuilds the site in about a minute.
+
+One-time setup for the login:
+1. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App. Homepage URL: your site's address. Authorization callback URL: `https://api.netlify.com/auth/done`. Create it, then generate a client secret.
+2. Netlify → your site → Site configuration → Access & security → OAuth → Install provider → GitHub, and paste the Client ID and Client secret.
+
+## Visitor counts
+
+The site uses GoatCounter (free, no cookies). Put your code in `site-config.js` as `goatcounterCode: 'yourcode'`; leave it empty to switch counting off. Besides page visits it records: opening the book, each chapter opened, each piece opened (`piece-<id>`), and Share / Copy link presses. Counting is skipped on localhost.
+
+## Sharing
+
+Each piece has **Share as image** (a 1080×1920 story card with the artwork, title, page number and handle, sent to the phone's share sheet or downloaded on desktop) and **Copy link** (a link straight to that piece).
 
 ## How the site is laid out
 
@@ -24,6 +40,7 @@ Open `index.html` in a modern browser. Open `archive.html` to view the complete 
 Edit `site-config.js`:
 
 - `instagram` controls the external profile link label and URL.
+- `goatcounterCode` switches visitor counting on (see above).
 - `featuredPostIds` is not shown on the site right now; it's kept in case a featured spot comes back.
 - `collections` are the chapters, in book order. Names must match the collection names in `data.js` post tags.
 - `coverLine` is the line printed on the cover. The "Volume I, since …" year comes from the oldest post.
@@ -61,3 +78,9 @@ Each opened piece gets a shareable URL such as `archive.html#piece-1813167236282
 This is a static site. No build command is required. Use the repository root (`.`) as the publish directory. If Git is connected to Netlify, pushing a commit to the production branch triggers a deployment.
 
 Do not upload the original Instagram export ZIP or unrelated personal information to the code repository.
+
+## Files the build uses
+
+- `content/posts.json` — every post; edited by `/admin`. This is the source of truth now; the root `data.js` is only an old copy and is not published.
+- `tools/build.js` — writes `_site/` (run locally with `npm install && npm run build`).
+- `admin/` — the editing page and its settings (`config.yml`).

@@ -96,6 +96,165 @@
     }));
   }
 
+
+  /* ---------- Visitor counts (GoatCounter) ---------- */
+  // Set goatcounterCode in site-config.js to switch counting on. Nothing loads while it is empty.
+  const GC_CODE = String(CONFIG.goatcounterCode || '').trim();
+  const gcQueue = [];
+  function track(path, title) {
+    if (!GC_CODE) return;
+    const hit = { path, title, event: true };
+    if (window.goatcounter && typeof window.goatcounter.count === 'function') window.goatcounter.count(hit);
+    else gcQueue.push(hit);
+  }
+  function initAnalytics() {
+    if (!GC_CODE || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://gc.zgo.at/count.js';
+    script.dataset.goatcounter = `https://${GC_CODE}.goatcounter.com/count`;
+    script.addEventListener('load', () => {
+      while (gcQueue.length && window.goatcounter && window.goatcounter.count) window.goatcounter.count(gcQueue.shift());
+    });
+    document.head.appendChild(script);
+  }
+
+  /* ---------- Share as image: a story-sized card (1080 x 1920) ---------- */
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  function wrapLines(ctx, text, maxWidth, maxLines) {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width <= maxWidth || !line) { line = test; continue; }
+      lines.push(line); line = word;
+      if (lines.length === maxLines) break;
+    }
+    if (lines.length < maxLines && line) lines.push(line);
+    if (lines.length === maxLines && words.join(' ') !== lines.join(' ')) {
+      let last = lines[maxLines - 1];
+      while (last && ctx.measureText(last + '…').width > maxWidth) last = last.replace(/\s*\S+$/, '');
+      lines[maxLines - 1] = last.replace(/[.,;:!?…\s]+$/u, '') + '…';
+    }
+    return lines;
+  }
+
+  function spacedText(ctx, text, x, y, spacing) {
+    // Draws centred text with letter spacing, without relying on ctx.letterSpacing support.
+    const chars = [...text];
+    const width = chars.reduce((w, c) => w + ctx.measureText(c).width, 0) + spacing * (chars.length - 1);
+    let cx = x - width / 2;
+    ctx.textAlign = 'left';
+    chars.forEach(c => { ctx.fillText(c, cx, y); cx += ctx.measureText(c).width + spacing; });
+    ctx.textAlign = 'center';
+  }
+
+  async function makeShareCard(post, slide) {
+    const W = 1080, H = 1920;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    try {
+      await Promise.all([
+        document.fonts.load('italic 60px "IM Fell English"'),
+        document.fonts.load('italic 34px "EB Garamond"'),
+        document.fonts.load('34px "EB Garamond"')
+      ]);
+    } catch (_) {}
+    const media = post.media || [];
+    const art = await loadImage((media[slide] || media[0]).src);
+
+    // The desk
+    const desk = ctx.createRadialGradient(W / 2, H * 0.3, 80, W / 2, H * 0.4, H * 0.8);
+    desk.addColorStop(0, '#3a3029'); desk.addColorStop(1, '#1d1814');
+    ctx.fillStyle = desk; ctx.fillRect(0, 0, W, H);
+
+    // The page
+    const px = 80, py = 130, pw = W - 160, ph = 1640;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 24;
+    ctx.fillStyle = '#f2ede2'; ctx.fillRect(px, py, pw, ph);
+    ctx.restore();
+    ctx.fillStyle = '#e9e2d3'; ctx.fillRect(px, py + ph, pw, 6);
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#857d6e'; ctx.font = '28px "EB Garamond", Georgia, serif';
+    spacedText(ctx, siteName.toUpperCase(), W / 2, py + 100, 6);
+
+    // The 4:5 plate with the artwork matted inside, uncropped
+    const fw = 720, fh = 900, fx = (W - fw) / 2, fy = py + 190;
+    ctx.save();
+    ctx.shadowColor = 'rgba(60,40,20,.35)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 14;
+    ctx.fillStyle = '#faf7f0'; ctx.fillRect(fx, fy, fw, fh);
+    ctx.restore();
+    ctx.strokeStyle = '#cdc2ad'; ctx.lineWidth = 2; ctx.strokeRect(fx + 1, fy + 1, fw - 2, fh - 2);
+    const pad = 26, aw = fw - pad * 2, ah = fh - pad * 2;
+    const scale = Math.min(aw / art.naturalWidth, ah / art.naturalHeight);
+    const dw = art.naturalWidth * scale, dh = art.naturalHeight * scale;
+    ctx.drawImage(art, fx + pad + (aw - dw) / 2, fy + pad + (ah - dh) / 2, dw, dh);
+
+    // Title and folio
+    let y = fy + fh + 130;
+    ctx.fillStyle = '#23201b'; ctx.font = 'italic 60px "IM Fell English", Georgia, serif';
+    wrapLines(ctx, titleOf(post), pw - 160, 2).forEach(line => { ctx.fillText(line, W / 2, y); y += 72; });
+    const ch = chapterOf(post);
+    ctx.fillStyle = '#5f584c'; ctx.font = 'italic 34px "EB Garamond", Georgia, serif';
+    ctx.fillText(`p. ${pageNo(post)}${ch ? `  ·  ${ch.name}` : ''}`, W / 2, y + 6);
+
+    // Ornament and signature
+    const oy = py + ph - 150;
+    ctx.strokeStyle = '#cdc2ad'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(W / 2 - 110, oy); ctx.lineTo(W / 2 - 22, oy); ctx.moveTo(W / 2 + 22, oy); ctx.lineTo(W / 2 + 110, oy); ctx.stroke();
+    ctx.fillStyle = '#cdc2ad'; ctx.beginPath(); ctx.moveTo(W / 2, oy - 9); ctx.lineTo(W / 2 + 9, oy); ctx.lineTo(W / 2, oy + 9); ctx.lineTo(W / 2 - 9, oy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#24376e'; ctx.font = '36px "EB Garamond", Georgia, serif';
+    spacedText(ctx, `@${siteName}`.toUpperCase(), W / 2, oy + 75, 5);
+
+    // Where to read the rest
+    ctx.fillStyle = '#c9a961'; ctx.font = 'italic 32px "EB Garamond", Georgia, serif';
+    ctx.fillText(`Read the book at ${location.host || siteName}`, W / 2, H - 52);
+
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  async function shareAsImage(button) {
+    const post = reader.active;
+    if (!post || button.dataset.busy) return;
+    button.dataset.busy = '1';
+    button.textContent = 'Preparing…';
+    try {
+      const blob = await makeShareCard(post, reader.slide);
+      const name = `${siteName}-p${pageNo(post)}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      track(`share/piece-${post.id}`, `Share: ${titleOf(post)}`);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: titleOf(post) }); }
+        catch (error) { if (error && error.name !== 'AbortError') throw error; }
+        button.textContent = 'Share as image';
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+        button.textContent = 'Image saved';
+        window.setTimeout(() => { if (reader.open) button.textContent = 'Share as image'; }, 1800);
+      }
+    } catch (_) {
+      button.textContent = 'Could not make image';
+      window.setTimeout(() => { if (reader.open) button.textContent = 'Share as image'; }, 1800);
+    } finally {
+      delete button.dataset.busy;
+    }
+  }
+
   /* ---------- Reader ---------- */
   const reader = { open: false, active: null, sequence: [], context: '', slide: 0, baseHash: '', pushed: false, returnFocus: null };
 
@@ -148,6 +307,8 @@
       $('#reader-caption').textContent = caption;
       $('#reader-caption').hidden = !caption;
       $('#copy-link').textContent = 'Copy link';
+      $('#share-image').textContent = 'Share as image';
+      track(`piece-${post.id}`, `p. ${pageNo(post)}: ${titleOf(post)}`);
       const filed = [...new Set([...themes(post), lang(post) !== HIDDEN_LANGUAGE ? lang(post) : '', form(post) !== GENERIC_FORM ? form(post) : ''].filter(Boolean))];
       $('#reader-tags').textContent = filed.length ? `Filed under ${filed.join(', ')}` : '';
 
@@ -220,7 +381,11 @@
     $('#slide-next').addEventListener('click', () => { if (reader.slide < reader.active.media.length - 1) { reader.slide++; renderReader(); } });
     $('#prev-piece').addEventListener('click', () => turnPage(-1));
     $('#next-piece').addEventListener('click', () => turnPage(1));
-    $('#copy-link').addEventListener('click', e => copyText(`${location.origin}${location.pathname}#piece-${reader.active.id}`, e.currentTarget, 'Copy link'));
+    $('#copy-link').addEventListener('click', e => {
+      track(`copy-link/piece-${reader.active.id}`, `Copy link: ${titleOf(reader.active)}`);
+      copyText(`${location.origin}${location.pathname}#piece-${reader.active.id}`, e.currentTarget, 'Copy link');
+    });
+    $('#share-image').addEventListener('click', e => shareAsImage(e.currentTarget));
 
     document.addEventListener('keydown', event => {
       if (!reader.open) return;
@@ -257,8 +422,8 @@
     const first = post.media[0];
     const pages = post.media.length > 1 ? `<span class="plate-pages">${post.media.length} pages</span>` : '';
     return `<button class="plate" type="button" data-post-id="${esc(post.id)}">
-      <span class="plate-frame"><img src="${esc(thumbSrc(first.src))}" data-full-src="${esc(first.src)}" alt="" loading="lazy" decoding="async"></span>
-      <span class="plate-cap"><span class="plate-page">p. ${pageNo(post)}</span><span class="plate-title">${esc(titleOf(post))}</span></span>${pages}
+      <span class="plate-frame"><img src="${esc(thumbSrc(first.src))}" data-full-src="${esc(first.src)}" alt="" loading="lazy" decoding="async">${pages}</span>
+      <span class="plate-cap"><span class="plate-page">p. ${pageNo(post)}</span><span class="plate-title">${esc(titleOf(post))}</span></span>
     </button>`;
   }
 
@@ -297,6 +462,7 @@
   function openBook({ animate = true } = {}) {
     if (html.classList.contains('book-open')) return;
     store.set(true);
+    if (animate) track('open-book', 'Opened the book');
     const cover = $('#cover');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const finish = () => { html.classList.add('book-open'); cover.classList.remove('is-opening'); };
@@ -328,7 +494,7 @@
   }
 
   function showChapterView(chapter, scroll) {
-    if (currentChapter !== chapter) { currentChapter = chapter; renderChapter(chapter); }
+    if (currentChapter !== chapter) { currentChapter = chapter; renderChapter(chapter); track(`chapter-${chapter.slug}`, `Chapter ${chapter.roman}: ${chapter.name}`); }
     showView('chapter');
     if (scroll) window.scrollTo(0, 0);
   }
@@ -490,6 +656,7 @@
 
   /* ---------- Start ---------- */
   applySiteConfig();
+  initAnalytics();
   initReader();
   if (page === 'book') initBook();
   if (page === 'index') initIndex();
